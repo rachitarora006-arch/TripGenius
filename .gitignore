@@ -1,0 +1,33 @@
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment & secrets
+.env
+.env.local
+*.env
+
+# Config with API key (use config.example.js as template)
+js/config.js
+
+# Node (if added later)
+node_modules/
+package-lock.json
+
+# Logs
+*.log
+
+# Temp / build
+*.tmp
+dist/
+build/
+
+# Notes with sensitive info
+info.txt
