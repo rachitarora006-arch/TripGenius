@@ -1121,46 +1121,9 @@ function formatDateRange(startStr, endStr) {
 }
 
 // ───── Gemini AI Integration ─────
-async function fetchDestDataFromGemini(params, numDays, budget, currency, apiKey) {
-  const prompt = `You are an expert local travel guide. Create detailed, curated travel data for ${params.destination} for a ${numDays}-day trip.
-The traveler has a budget of ${budget} ${currency.code}.
-Their origin: ${params.origin || 'unknown'}.
-Their preferences: ${params.preferences || 'None provided'}.
 
-Return the result STRICTLY as a JSON object matching this exact structure (no markdown, no backticks, purely valid JSON):
-{
-  "country": "Country Name",
-  "vibe": "Short vibe description (e.g., tropical, heritage, city exploration)",
-  "landmarks": ["Landmark 1", "Landmark 2", "Landmark 3", "Landmark 4", "Landmark 5"],
-  "activities": ["Specific Activity 1", "Activity 2", "Activity 3", "Activity 4", "Activity 5"],
-  "food": [
-    { "name": "Specific Restaurant Name", "specialty": "What it is famous for", "priceRange": "" },
-    { "name": "Another Restaurant", "specialty": "Signature dish", "priceRange": "" },
-    { "name": "Local Cafe", "specialty": "Description", "priceRange": "" },
-    { "name": "Street Food Spot", "specialty": "Description", "priceRange": "" }
-  ],
-  "hotels": [
-    { "name": "Specific Luxury Hotel", "description": "Why it's great", "priceRange": "" },
-    { "name": "Specific Budget Hostel", "description": "Why it's great", "priceRange": "" },
-    { "name": "Specific Mid-range Hotel", "description": "Why it's great", "priceRange": "" }
-  ],
-  "tips": ["Local tip 1", "Local tip 2", "Local tip 3", "Local tip 4"],
-  "packing": ["Specific item 1", "Specific item 2", "Specific item 3", "Specific item 4", "Specific item 5", "Specific item 6"],
-  "emergency": {
-    "police": "local police number",
-    "ambulance": "local ambulance number",
-    "tourismHelpline": "helpline if known, else 'N/A'",
-    "hospitals": ["Hospital 1 with number", "Hospital 2 with number"]
-  },
-  "budgetSplit": {
-    "accommodation": 0.35,
-    "food": 0.25,
-    "transport": 0.20,
-    "activities": 0.20
-  }
-}
-Note: Ensure budgetSplit values add up to exactly 1.0! Provide REAL, hyper-specific places, restaurants, and hotels for ${params.destination}, not generic text. Keep the priceRange field empty strings as they will be calculated later.`;
-
+async function fetchDestDataFromGeminiClient(params, numDays, budget, currency, apiKey) {
+  const prompt = getGeminiPrompt(params, numDays, budget, currency);
   try {
     const response = await fetch(`${CONFIG.API_URL}?key=${apiKey}`, {
       method: 'POST',
@@ -1170,20 +1133,75 @@ Note: Ensure budgetSplit values add up to exactly 1.0! Provide REAL, hyper-speci
         generationConfig: { temperature: 0.2 }
       })
     });
-
-    if (!response.ok) {
-      throw new Error(`API Error: ${response.status}`);
-    }
-
+    if (!response.ok) throw new Error(`API Error: ${response.status}`);
     const data = await response.json();
-    const textRes = data.candidates[0].content.parts[0].text;
-    
-    // Clean markdown if present
+    return parseGeminiResponse(data.candidates[0].content.parts[0].text);
+  } catch (error) {
+    console.warn("Client API Error:", error);
+    return null;
+  }
+}
+
+async function fetchDestDataFromGeminiServer(params, numDays, budget, currency) {
+  const prompt = getGeminiPrompt(params, numDays, budget, currency);
+  try {
+    const response = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt })
+    });
+    if (!response.ok) throw new Error(`Server API Error: ${response.status}`);
+    const data = await response.json();
+    return parseGeminiResponse(data.candidates[0].content.parts[0].text);
+  } catch (error) {
+    console.warn("Server API Error. Falling back to offline.", error);
+    return null;
+  }
+}
+
+function getGeminiPrompt(params, numDays, budget, currency) {
+  return `You are an expert local travel guide. Create detailed, curated travel data for ${params.destination} for a ${numDays}-day trip.
+The traveler has a budget of ${budget} ${currency.code}.
+Their origin: ${params.origin || 'unknown'}.
+Their preferences: ${params.preferences || 'None provided'}.
+
+Return the result STRICTLY as a JSON object matching this exact structure (no markdown, no backticks, purely valid JSON):
+{
+  "country": "Country Name",
+  "vibe": "Short vibe description",
+  "landmarks": ["Landmark 1", "Landmark 2", "Landmark 3", "Landmark 4", "Landmark 5"],
+  "activities": ["Activity 1", "Activity 2", "Activity 3", "Activity 4", "Activity 5"],
+  "food": [
+    { "name": "Restaurant Name", "specialty": "What it is famous for", "priceRange": "" }
+  ],
+  "hotels": [
+    { "name": "Luxury Hotel", "description": "Great", "priceRange": "" }
+  ],
+  "tips": ["Tip 1", "Tip 2"],
+  "packing": ["Item 1", "Item 2"],
+  "emergency": {
+    "police": "local number",
+    "ambulance": "local number",
+    "tourismHelpline": "N/A",
+    "hospitals": ["Hospital 1"]
+  },
+  "budgetSplit": {
+    "accommodation": 0.35,
+    "food": 0.25,
+    "transport": 0.20,
+    "activities": 0.20
+  }
+}
+Note: Ensure budgetSplit values add up to exactly 1.0! Provide REAL, hyper-specific places. Keep priceRange empty strings.`;
+}
+
+function parseGeminiResponse(textRes) {
+  try {
     const jsonStr = textRes.replace(/```json\n?|```/g, '').trim();
     return JSON.parse(jsonStr);
-  } catch (error) {
-    console.error("Gemini API Error:", error);
-    return null; // Signals to fall back to local data
+  } catch (e) {
+    console.error("Failed to parse Gemini JSON:", e);
+    return null;
   }
 }
 
@@ -1206,9 +1224,16 @@ async function generateTrip(params) {
   let destData = null;
   const apiKey = getApiKey();
 
-  // 1. Try Gemini API if key is present
+  // 1. Try Client Gemini API if explicit key is provided (local overrides)
   if (apiKey) {
-    destData = await fetchDestDataFromGemini(params, numDays, budget, currency, apiKey);
+    console.log('Trying Client API');
+    destData = await fetchDestDataFromGeminiClient(params, numDays, budget, currency, apiKey);
+  }
+
+  // 2. Try Vercel Serverless Backend (if running on a server and client failed/omitted)
+  if (!destData && window.location.protocol.startsWith('http')) {
+    console.log('Trying Serverless API');
+    destData = await fetchDestDataFromGeminiServer(params, numDays, budget, currency);
   }
 
   // 2. Fallback to Local Offline DB

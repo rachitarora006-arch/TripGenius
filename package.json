@@ -1,0 +1,8 @@
+{
+  "name": "trip-planner",
+  "version": "1.0.0",
+  "description": "AI Travel Planner deployed on Vercel",
+  "scripts": {
+    "build": "cp js/config.example.js js/config.js || copy js\\config.example.js js\\config.js"
+  }
+}
