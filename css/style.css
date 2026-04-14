@@ -769,7 +769,17 @@ select {
 }
 
 .currency-row input { flex: 1; }
-.currency-row select { width: 100px; flex-shrink: 0; }
+.currency-row select { 
+  width: 125px; 
+  flex-shrink: 0; 
+  padding-left: 12px;
+  padding-right: 32px;
+}
+
+.currency-row select option {
+  background: var(--input-bg);
+  color: var(--text-primary);
+}
 
 /* ---------- Utility ---------- */
 .mt-8 { margin-top: 8px; }

@@ -40,7 +40,11 @@ const CONFIG = {
  * @returns {string|null}
  */
 function getApiKey() {
-  return localStorage.getItem(CONFIG.STORAGE_KEYS.apiKey) || CONFIG.DEFAULT_API_KEY || null;
+  try {
+    return localStorage.getItem(CONFIG.STORAGE_KEYS.apiKey) || CONFIG.DEFAULT_API_KEY || null;
+  } catch (e) {
+    return CONFIG.DEFAULT_API_KEY || null;
+  }
 }
 
 /**
@@ -48,7 +52,11 @@ function getApiKey() {
  * @param {string} key
  */
 function saveApiKey(key) {
-  localStorage.setItem(CONFIG.STORAGE_KEYS.apiKey, key.trim());
+  try {
+    localStorage.setItem(CONFIG.STORAGE_KEYS.apiKey, key.trim());
+  } catch (e) {
+    console.warn('localStorage not available for saving API key');
+  }
 }
 
 /**
@@ -56,7 +64,10 @@ function saveApiKey(key) {
  * @returns {object} Currency object with code, symbol, name
  */
 function getSelectedCurrency() {
-  const code = localStorage.getItem(CONFIG.STORAGE_KEYS.currency) || CONFIG.DEFAULT_CURRENCY;
+  let code = CONFIG.DEFAULT_CURRENCY;
+  try {
+    code = localStorage.getItem(CONFIG.STORAGE_KEYS.currency) || CONFIG.DEFAULT_CURRENCY;
+  } catch (e) {}
   return CONFIG.CURRENCIES.find(c => c.code === code) || CONFIG.CURRENCIES[0];
 }
 
@@ -65,7 +76,9 @@ function getSelectedCurrency() {
  * @param {string} code
  */
 function saveCurrency(code) {
-  localStorage.setItem(CONFIG.STORAGE_KEYS.currency, code);
+  try {
+    localStorage.setItem(CONFIG.STORAGE_KEYS.currency, code);
+  } catch (e) {}
 }
 
 /**

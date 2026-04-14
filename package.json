@@ -4,6 +4,6 @@
   "type": "module",
   "description": "AI Travel Planner deployed on Vercel",
   "scripts": {
-    "vercel-build": "node -e \"const fs=require('fs'); fs.copyFileSync('js/config.example.js', 'js/config.js');\""
+    "vercel-build": "node -e \"import('fs').then(fs => fs.copyFileSync('js/config.example.js', 'js/config.js'));\""
   }
 }

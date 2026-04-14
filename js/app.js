@@ -260,7 +260,9 @@ function handleApiKeySave() {
     updateApiStatus();
   } else {
     // Clear the key
-    localStorage.removeItem(CONFIG.STORAGE_KEYS.apiKey);
+    try {
+      localStorage.removeItem(CONFIG.STORAGE_KEYS.apiKey);
+    } catch (e) {}
     updateApiStatus();
   }
 }
